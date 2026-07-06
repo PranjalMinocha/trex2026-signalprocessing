@@ -1,0 +1,29 @@
+prepare_data:
+  h: [1, 2, 3, 4, 3, 2, 1]
+  N: 100
+  train_samples: 10000
+  val_samples: 1000
+  noise_std: 0.03
+  nonzero_min: 2
+  nonzero_max: 6
+  seed: 42
+  data_file: data/synthetic_data.npz
+
+train:
+  lambda_param: 0.1
+  alpha: 1.5
+  num_layers: 6
+  batch_size: 64
+  lr: 0.001
+  epochs: 15
+  checkpoint_dir: checkpoints
+  checkpoint_file: lista_checkpoint.pth
+  device: auto
+
+inference:
+  checkpoint_dir: checkpoints
+  checkpoint_file: lista_checkpoint.pth
+  outputs_dir: outputs
+  benchmark_runs: 1000
+  lambda_param: 0.1
+  alpha: 1.5
