@@ -2,5 +2,5 @@
 *.py[cod]
 *$py.class
 .venv/
-*/data/
-*/checkpoints/
+**/data/
+**/checkpoints/

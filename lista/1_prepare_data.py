@@ -2,6 +2,8 @@ import os
 import yaml
 import numpy as np
 
+from utils import build_convolution_matrix, generate_synthetic_data
+
 # Load config
 cfg_path = os.path.join(os.path.dirname(__file__), 'config.yaml')
 with open(cfg_path, 'r') as f:
@@ -13,11 +15,7 @@ pd = cfg['prepare_data']
 np.random.seed(pd.get('seed', 42))
 
 # Parameters
-h = np.array(pd['h'], dtype=float)
-h = h / h.sum()
 N = int(pd['N'])
-Nh = len(h)
-Ny = N + Nh - 1
 TRAIN_SAMPLES = int(pd.get('train_samples', 10000))
 VAL_SAMPLES = int(pd.get('val_samples', 1000))
 NOISE_STD = float(pd.get('noise_std', 0.03))
@@ -25,24 +23,8 @@ NONZERO_MIN = int(pd.get('nonzero_min', 2))
 NONZERO_MAX = int(pd.get('nonzero_max', 6))
 
 # Build convolution matrix
-H_mat = np.zeros((Ny, N))
-for i in range(Ny):
-    for j in range(N):
-        if 0 <= i - j < Nh:
-            H_mat[i, j] = h[i - j]
-
-
-def generate_synthetic_data(H_matrix, num_samples):
-    Ny_local, N_local = H_matrix.shape
-    X_data = np.zeros((num_samples, N_local))
-    for i in range(num_samples):
-        num_nonzero = np.random.randint(NONZERO_MIN, NONZERO_MAX + 1)
-        idx = np.random.choice(N_local, num_nonzero, replace=False)
-        X_data[i, idx] = np.random.uniform(1.0, 2.0, num_nonzero)
-    Y_data = X_data @ H_matrix.T
-    noise = np.random.normal(0, NOISE_STD, Y_data.shape)
-    Y_data = Y_data + noise
-    return Y_data, X_data
+H_mat = build_convolution_matrix(pd['h'], N)
+Ny = H_mat.shape[0]
 
 
 def main():
@@ -50,8 +32,9 @@ def main():
     data_dir = os.path.dirname(data_file)
     os.makedirs(data_dir, exist_ok=True)
 
-    Y_train, X_train = generate_synthetic_data(H_mat, TRAIN_SAMPLES)
-    Y_val, X_val = generate_synthetic_data(H_mat, VAL_SAMPLES)
+    rng = np.random.default_rng(int(pd.get('seed', 42)))
+    Y_train, X_train = generate_synthetic_data(H_mat, TRAIN_SAMPLES, rng, NONZERO_MIN, NONZERO_MAX, NOISE_STD)
+    Y_val, X_val = generate_synthetic_data(H_mat, VAL_SAMPLES, rng, NONZERO_MIN, NONZERO_MAX, NOISE_STD)
 
     # Save as numpy .npz
     np.savez(data_file, Y_train=Y_train, X_train=X_train, Y_val=Y_val, X_val=X_val)

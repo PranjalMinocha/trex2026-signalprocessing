@@ -3,23 +3,48 @@
 Repository: trex2026-signalprocessing
 
 Purpose
-- Short overview of the repository and pointers for autonomous agents or collaborators.
+- Provide a compact map of the repository layout, the main execution paths, and the coding conventions that keep the signal-processing demos predictable.
 
 Scope
 - Implements classical and learned unrolling algorithms for sparse recovery and deconvolution: ISTA, Coordinate Descent (COD), Learned ISTA (LISTA), and Learned Coordinate Descent (LCoD).
 
-Key files
-- [trex2026-signalprocessing/ista/basic_ista/script.py](ista/basic_ista/script.py) — ISTA with explicit convolution matrix (demo and plots).
-- [trex2026-signalprocessing/ista/ista_fns/script.py](ista/ista_fns/script.py) — ISTA using operator function handles (H and H^T).
-- [trex2026-signalprocessing/cod/basic_cd/script.py](cod/basic_cd/script.py) — Cyclic coordinate descent with explicit matrix.
-- [trex2026-signalprocessing/cod/cd_fns/script.py](cod/cd_fns/script.py) — COD using operator functions.
-- [trex2026-signalprocessing/lista/lista_model.py](lista/lista_model.py) — PyTorch `LISTALayer` and `LISTANetwork` model definitions.
-- [trex2026-signalprocessing/lista/script.py](lista/script.py) — Training and benchmarking script for LISTA.
+Repository Shape
+- The repo is organized by algorithm family at the top level: [ista](ista), [cod](cod), [lista](lista), [lcod](lcod), and [least_squares](least_squares).
+- Each family keeps its own scripts, helpers, generated artifacts, and experiment-specific outputs inside its folder.
+- Generated files live next to the code that creates them. 
+
+LISTA Flow
+- [lista/1_prepare_data.py](lista/1_prepare_data.py) reads [lista/config.yaml](lista/config.yaml), builds the convolution matrix, generates noisy sparse recovery pairs, and writes the `.npz` dataset.
+- [lista/2_train_lista.py](lista/2_train_lista.py) loads the dataset, instantiates the shared LISTA network from [lista/utils.py](lista/utils.py), trains with MSE loss and Adam, saves a checkpoint containing only the model weights, and writes the training-loss curve.
+- [lista/3_inference.py](lista/3_inference.py) loads the trained checkpoint, compares LISTA against a hand-coded ISTA loop on a fixed example signal, and saves the main comparison plot.
+- [lista/tests/1_noise_test](lista/tests/1_noise_test) runs the noise sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 noise levels and reports mean latency and MSE in CSV form plus a plot.
+- [lista/tests/2_sparsity_test](lista/tests/2_sparsity_test) runs the sparsity sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 sparsity levels and reports mean latency and MSE in CSV form plus a plot.
+
+Key Files
+- [trex2026-signalprocessing/ista/basic_ista/script.py](ista/basic_ista/script.py) — ISTA with an explicit convolution matrix for demos and plots.
+- [trex2026-signalprocessing/ista/ista_fns/script.py](ista/ista_fns/script.py) — ISTA using operator-function handles for H and H^T.
+- [trex2026-signalprocessing/cod/basic_cd/script.py](cod/basic_cd/script.py) — cyclic coordinate descent with an explicit matrix.
+- [trex2026-signalprocessing/cod/cd_fns/script.py](cod/cd_fns/script.py) — coordinate descent using operator functions.
+- [trex2026-signalprocessing/lista/utils.py](lista/utils.py) — shared PyTorch `LISTALayer`, `LISTANetwork`, LISTA initialization helpers, convolution-matrix builder, and synthetic-data helper.
+- [trex2026-signalprocessing/lista/config.yaml](lista/config.yaml) — shared LISTA hyperparameters, dataset settings, checkpoint paths, and benchmark settings.
+- [trex2026-signalprocessing/lista/1_prepare_data.py](lista/1_prepare_data.py) — core synthetic dataset generator.
+- [trex2026-signalprocessing/lista/2_train_lista.py](lista/2_train_lista.py) — core LISTA training script.
+- [trex2026-signalprocessing/lista/3_inference.py](lista/3_inference.py) — core LISTA vs ISTA inference and plotting script.
+- [trex2026-signalprocessing/lista/tests/1_noise_test/1_prepare_data.py](lista/tests/1_noise_test/1_prepare_data.py) — noise-sweep data generator.
+- [trex2026-signalprocessing/lista/tests/1_noise_test/2_run_test.py](lista/tests/1_noise_test/2_run_test.py) — noise-sweep benchmark runner.
+- [trex2026-signalprocessing/lista/tests/2_sparsity_test/1_prepare_data.py](lista/tests/2_sparsity_test/1_prepare_data.py) — sparsity-sweep data generator.
+- [trex2026-signalprocessing/lista/tests/2_sparsity_test/2_run_test.py](lista/tests/2_sparsity_test/2_run_test.py) — sparsity-sweep benchmark runner.
 - [trex2026-signalprocessing/lcod/lcod_model.py](lcod/lcod_model.py) — PyTorch `LCODLayer` and `LCODNetwork` model definitions.
-- [trex2026-signalprocessing/lcod/lcod_script.py](lcod/lcod_script.py) — Training and benchmarking script for LCoD.
+- [trex2026-signalprocessing/lcod/lcod_script.py](lcod/lcod_script.py) — training and benchmarking script for LCoD.
 
+Codebase Conventions
+- Numbered scripts are the primary entry points. They should read their own config files, run end to end, and avoid CLI arguments.
+- Shared logic belongs in a sibling module when it is reused by more than one script. LISTA now uses [lista/utils.py](lista/utils.py) for that role.
+- For LISTA, [lista/utils.py](lista/utils.py) is the single source of truth for the convolution matrix, synthetic data helper, ISTA initialization helper, and the LISTA model classes.
+- Configuration should stay local to the algorithm family unless there is a strong reason to share it. LISTA uses one main [config.yaml](lista/config.yaml) plus local config files in the test subfolders.
+- Keep generated artifacts inside the owning folder so data, checkpoints, and plots are easy to clean and inspect.
+- Benchmark scripts should report results in lightweight machine-readable output plus a plot. For the current LISTA tests, that means CSV and PNG only.
 
-## Coding Policy
-
-- **No CLI configuration arguments:** All `script.py` demo scripts in this repository must NOT accept command-line arguments for configuration. Keep hyperparameters and configuration inline in the scripts or centralized in a shared configuration module. This enforces a consistent code structure and makes automated agents' work predictable.
-- **If configurability is required:** Instead of parsing CLI args, add or update a single shared config file (e.g., `config.yaml`) that scripts read during startup. Do not introduce `argparse` or similar argument parsing in demo scripts.
+Coding Policy
+- **No CLI configuration arguments:** All demo scripts in this repository must not accept command-line arguments for configuration. Keep hyperparameters and configuration inline in the scripts or centralized in a shared configuration module.
+- **If configurability is required:** Instead of parsing CLI args, add or update a shared config file that scripts read during startup. Do not introduce `argparse` or similar argument parsing in demo scripts.

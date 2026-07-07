@@ -18,7 +18,6 @@ train:
   epochs: 15
   checkpoint_dir: checkpoints
   checkpoint_file: lista_checkpoint.pth
-  device: auto
 
 inference:
   checkpoint_dir: checkpoints

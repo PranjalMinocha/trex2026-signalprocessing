@@ -1,0 +1,20 @@
+prepare_data:
+  h: [1, 2, 3, 4, 3, 2, 1]
+  N: 100
+  noise_levels: [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09]
+  samples_per_level: 10
+  nonzero_min: 2
+  nonzero_max: 6
+  seed: 101
+  data_file: data/noise_sweep_data.npz
+
+test:
+  lambda_param: 0.1
+  alpha: 1.5
+  num_layers: 6
+  ista_iterations: 500
+  warmup_runs: 5
+  checkpoint_path: ../../checkpoints/lista_checkpoint.pth
+  outputs_dir: outputs
+  results_csv: outputs/noise_results.csv
+  plot_file: outputs/noise_summary.png
