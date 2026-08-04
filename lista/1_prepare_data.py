@@ -18,9 +18,10 @@ np.random.seed(pd.get('seed', 42))
 N = int(pd['N'])
 TRAIN_SAMPLES = int(pd.get('train_samples', 10000))
 VAL_SAMPLES = int(pd.get('val_samples', 1000))
-NOISE_STD = float(pd.get('noise_std', 0.03))
 NONZERO_MIN = int(pd.get('nonzero_min', 2))
 NONZERO_MAX = int(pd.get('nonzero_max', 6))
+NOISE_STD_RANGE = pd.get('noise_std_range', [0.0, 0.1])
+MAGNITUDE_RANGE = pd.get('magnitude_range', [-2.0, 2.0])
 
 # Build convolution matrix
 H_mat = build_convolution_matrix(pd['h'], N)
@@ -33,8 +34,24 @@ def main():
     os.makedirs(data_dir, exist_ok=True)
 
     rng = np.random.default_rng(int(pd.get('seed', 42)))
-    Y_train, X_train = generate_synthetic_data(H_mat, TRAIN_SAMPLES, rng, NONZERO_MIN, NONZERO_MAX, NOISE_STD)
-    Y_val, X_val = generate_synthetic_data(H_mat, VAL_SAMPLES, rng, NONZERO_MIN, NONZERO_MAX, NOISE_STD)
+    Y_train, X_train = generate_synthetic_data(
+        H_mat,
+        TRAIN_SAMPLES,
+        rng,
+        NONZERO_MIN,
+        NONZERO_MAX,
+        noise_std=NOISE_STD_RANGE,
+        magnitude_range=MAGNITUDE_RANGE,
+    )
+    Y_val, X_val = generate_synthetic_data(
+        H_mat,
+        VAL_SAMPLES,
+        rng,
+        NONZERO_MIN,
+        NONZERO_MAX,
+        noise_std=NOISE_STD_RANGE,
+        magnitude_range=MAGNITUDE_RANGE,
+    )
 
     # Save as numpy .npz
     np.savez(data_file, Y_train=Y_train, X_train=X_train, Y_val=Y_val, X_val=X_val)

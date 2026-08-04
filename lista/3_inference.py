@@ -42,6 +42,8 @@ outputs_dir = os.path.join(os.path.dirname(__file__), inf.get('outputs_dir', 'ou
 os.makedirs(outputs_dir, exist_ok=True)
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+ista_tol = 1e-5
+ista_lambda_param = None
 
 
 def main():
@@ -74,7 +76,8 @@ def main():
 
     y_clean = H_mat @ x_true
     np.random.seed(pd.get('seed', 42))
-    noise = np.random.normal(0, float(pd.get('noise_std', 0.03)), len(y_clean))
+    noise_std = float(pd.get('noise_std', 0.03))
+    noise = np.random.normal(0, noise_std, len(y_clean))
     y_test = y_clean + noise
 
     h = np.asarray(pd['h'], dtype=float)
@@ -88,7 +91,7 @@ def main():
     x_lista = None
     for _ in range(runs):
         start = perf_counter()
-        x_ista, _ = ista_fns(y_test, H_func, Ht_func, lambda_param, alpha, 500)
+        x_ista, _ = ista_fns(y_test, H_func, Ht_func, ista_lambda_param, alpha, 500, tol=ista_tol, noise_std=noise_std)
         total_ista_time += perf_counter() - start
 
         with torch.no_grad():

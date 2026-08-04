@@ -15,7 +15,11 @@ def convt(h, g):
     f = f[Nh - 1 : Ng]
     return f
 
-def ista_fns(y, H_func, Ht_func, lambda_param, alpha, Nit):
+def _lambda_from_noise(noise_std, signal_dim):
+    return float(noise_std) * np.sqrt(2.0 * np.log(max(2, signal_dim)))
+
+
+def ista_fns(y, H_func, Ht_func, lambda_param, alpha, Nit, tol=1e-5, noise_std=None, return_iters=False):
     """
     x, J =  ista_fns(y, H, lambda, alpha, Nit)
     
@@ -29,21 +33,36 @@ def ista_fns(y, H_func, Ht_func, lambda_param, alpha, Nit):
     Ht_func      - function handle for H'
     lambda_param - regularization parameter
     alpha        - need alpha >= max(eig(H’*H))
-    Nit          - number of iterations
+    Nit          - maximum number of iterations
+    tol          - stopping tolerance on the max absolute change in x
+    noise_std    - optional noise standard deviation used to derive lambda_param
+    return_iters - if True, also return the number of iterations executed
 
     OUTPUT
     x            - result of deconvolution
     J            - objective function
     """
-    J = np.zeros(Nit)       # Objective function
+    J = np.zeros(Nit)       # Objective function history up to Nit
     x = 0 * Ht_func(y)      # Initialize x
+    if lambda_param is None:
+        if noise_std is None:
+            raise ValueError("Either lambda_param or noise_std must be provided.")
+        lambda_param = _lambda_from_noise(noise_std, x.size)
     T = lambda_param / (2 * alpha)
     
     for k in range(Nit):
+        x_prev = x.copy()
         Hx = H_func(x)
         J[k] = np.sum(np.abs(Hx.ravel() - y.ravel()) ** 2) + lambda_param * np.sum(np.abs(x.ravel()))
         x = soft(x + (Ht_func(y - Hx)) / alpha, T)
-        
+
+        if np.max(np.abs(x - x_prev)) < tol:
+            J = J[: k + 1]
+            break
+
+    if return_iters:
+        return x, J, len(J)
+
     return x, J
 
 if __name__ == "__main__":
@@ -69,11 +88,14 @@ if __name__ == "__main__":
     y = y_clean + noise
 
     # Implementing ISTA
-    lambda_param = 0.1
+    noise_std = 0.03
     alpha = 1.5
-    Nit = 500
+    Nit = 5000
 
-    x, J = ista_fns(y, H_func, Ht_func, lambda_param, alpha, Nit)
+    tol = 1e-5
+    x, J, n_iter = ista_fns(y, H_func, Ht_func, None, alpha, Nit, tol=tol, noise_std=noise_std, return_iters=True)
+    lambda_used = _lambda_from_noise(noise_std, N)
+    print(f"ISTA used lambda={lambda_used:.6f} from noise_std={noise_std} and stopped after {n_iter} iterations (cap was {Nit}, tol was {tol}).")
     
     # Visualizing
     plt.figure(figsize=(10, 8))

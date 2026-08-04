@@ -14,9 +14,10 @@ Repository Shape
 - Generated files live next to the code that creates them. 
 
 LISTA Flow
-- [lista/1_prepare_data.py](lista/1_prepare_data.py) reads [lista/config.yaml](lista/config.yaml), builds the convolution matrix, generates noisy sparse recovery pairs, and writes the `.npz` dataset.
-- [lista/2_train_lista.py](lista/2_train_lista.py) loads the dataset, instantiates the shared LISTA network from [lista/utils.py](lista/utils.py), trains with MSE loss and Adam, saves a checkpoint containing only the model weights, and writes the training-loss curve.
+- [lista/1_prepare_data.py](lista/1_prepare_data.py) reads [lista/config.yaml](lista/config.yaml), builds the convolution matrix, generates noisy sparse recovery pairs across the configured sparsity, noise, and magnitude ranges, and writes the `.npz` dataset.
+- [lista/2_train_lista.py](lista/2_train_lista.py) loads the dataset, instantiates the shared LISTA network from [lista/utils.py](lista/utils.py), trains with MSE loss and Adam, stops early when validation-loss delta drops below the configured tolerance or when the 50-epoch cap is reached, saves a checkpoint containing only the model weights, and writes the training-loss curve.
 - [lista/3_inference.py](lista/3_inference.py) loads the trained checkpoint, compares LISTA against a hand-coded ISTA loop on a fixed example signal, and saves the main comparison plot.
+- [lista/ui/app.py](lista/ui/app.py) starts the Streamlit signal editor, reuses the trained LISTA checkpoint plus the shared ISTA helper, and saves an interactive comparison plot under `lista/outputs/ui/`.
 - [lista/tests/1_noise_test](lista/tests/1_noise_test) runs the noise sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 noise levels and reports mean latency and MSE in CSV form plus a plot.
 - [lista/tests/2_sparsity_test](lista/tests/2_sparsity_test) runs the sparsity sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 sparsity levels and reports mean latency and MSE in CSV form plus a plot.
 
@@ -30,6 +31,7 @@ Key Files
 - [trex2026-signalprocessing/lista/1_prepare_data.py](lista/1_prepare_data.py) — core synthetic dataset generator.
 - [trex2026-signalprocessing/lista/2_train_lista.py](lista/2_train_lista.py) — core LISTA training script.
 - [trex2026-signalprocessing/lista/3_inference.py](lista/3_inference.py) — core LISTA vs ISTA inference and plotting script.
+- [trex2026-signalprocessing/lista/ui/app.py](lista/ui/app.py) — Streamlit UI for editing a sparse signal and comparing LISTA and ISTA reconstructions.
 - [trex2026-signalprocessing/lista/tests/1_noise_test/1_prepare_data.py](lista/tests/1_noise_test/1_prepare_data.py) — noise-sweep data generator.
 - [trex2026-signalprocessing/lista/tests/1_noise_test/2_run_test.py](lista/tests/1_noise_test/2_run_test.py) — noise-sweep benchmark runner.
 - [trex2026-signalprocessing/lista/tests/2_sparsity_test/1_prepare_data.py](lista/tests/2_sparsity_test/1_prepare_data.py) — sparsity-sweep data generator.
@@ -41,9 +43,10 @@ Codebase Conventions
 - Numbered scripts are the primary entry points. They should read their own config files, run end to end, and avoid CLI arguments.
 - Shared logic belongs in a sibling module when it is reused by more than one script. LISTA now uses [lista/utils.py](lista/utils.py) for that role.
 - For LISTA, [lista/utils.py](lista/utils.py) is the single source of truth for the convolution matrix, synthetic data helper, ISTA initialization helper, and the LISTA model classes.
-- Configuration should stay local to the algorithm family unless there is a strong reason to share it. LISTA uses one main [config.yaml](lista/config.yaml) plus local config files in the test subfolders.
+- Configuration should stay local to the algorithm family unless there is a strong reason to share it. LISTA uses one main [config.yaml](lista/config.yaml) plus local config files in the test subfolders, and the main training data now samples sparsity, noise, and magnitude from configurable ranges while training uses validation-loss early stopping.
 - Keep generated artifacts inside the owning folder so data, checkpoints, and plots are easy to clean and inspect.
 - Benchmark scripts should report results in lightweight machine-readable output plus a plot. For the current LISTA tests, that means CSV and PNG only.
+- The Streamlit UI lives in [lista/ui](lista/ui) and should reuse shared LISTA/ISTA helpers instead of reimplementing the signal path.
 
 Coding Policy
 - **No CLI configuration arguments:** All demo scripts in this repository must not accept command-line arguments for configuration. Keep hyperparameters and configuration inline in the scripts or centralized in a shared configuration module.

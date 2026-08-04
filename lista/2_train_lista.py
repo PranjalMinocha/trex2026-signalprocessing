@@ -38,7 +38,8 @@ os.makedirs(outputs_dir, exist_ok=True)
 
 batch_size = int(tr.get('batch_size', 64))
 lr = float(tr.get('lr', 0.001))
-epochs = int(tr.get('epochs', 15))
+max_epochs = int(tr.get('max_epochs', 50))
+val_loss_delta_tol = float(tr.get('val_loss_delta_tol', 1e-5))
 num_layers = int(tr.get('num_layers', 6))
 
 
@@ -64,8 +65,11 @@ def train():
     optimizer = optim.Adam(model.parameters(), lr=lr)
 
     train_loss_hist, val_loss_hist = [], []
+    prev_val_loss = None
+    stopped_early = False
+    stop_reason = f'reached max_epochs={max_epochs}'
 
-    for _ in tqdm(range(epochs), desc='Training'):
+    for epoch_index in tqdm(range(max_epochs), desc='Training'):
         model.train()
         train_loss = 0.0
         for batch_y, batch_x in train_loader:
@@ -86,9 +90,24 @@ def train():
             val_loss = criterion(val_output, X_val.to(device)).item()
             val_loss_hist.append(val_loss)
 
+        if prev_val_loss is not None:
+            val_loss_improvement = prev_val_loss - val_loss
+            if val_loss_improvement <= val_loss_delta_tol:
+                stopped_early = True
+                stop_reason = (
+                    f'validation loss improvement {val_loss_improvement:.6g} <= tol {val_loss_delta_tol:.6g} '
+                    f'at epoch {epoch_index + 1}'
+                )
+                break
+        prev_val_loss = val_loss
+
     checkpoint_path = os.path.join(checkpoint_dir, checkpoint_file)
     torch.save({'model_state_dict': model.state_dict()}, checkpoint_path)
     print(f'Saved checkpoint to {checkpoint_path}')
+    if stopped_early:
+        print(f'Stopped early: {stop_reason}')
+    else:
+        print(f'Stopped after {max_epochs} epochs: {stop_reason}')
 
     fig_path = os.path.join(outputs_dir, 'LossCurve.png')
     plt.figure(figsize=(8, 6))
