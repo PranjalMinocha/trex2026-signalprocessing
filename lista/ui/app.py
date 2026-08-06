@@ -28,6 +28,17 @@ MAX_POINTS = 10
 SIGNAL_LENGTH = 100
 
 
+def _reset_point_widget_keys():
+    stale_keys = [
+        key
+        for key in st.session_state
+        if key.startswith(('point_use_', 'point_x_', 'point_y_'))
+    ]
+    for key in stale_keys:
+        del st.session_state[key]
+    st.session_state.point_table_version += 1
+
+
 @st.cache_resource
 def get_assets():
     return load_project_assets()
@@ -62,11 +73,20 @@ if 'last_ista_time' not in st.session_state:
 if 'last_lista_time' not in st.session_state:
     st.session_state.last_lista_time = None
 
+if 'last_ista_mse' not in st.session_state:
+    st.session_state.last_ista_mse = None
+
+if 'last_lista_mse' not in st.session_state:
+    st.session_state.last_lista_mse = None
+
 if 'last_plot_path' not in st.session_state:
     st.session_state.last_plot_path = None
 
 if 'randomize_click_count' not in st.session_state:
     st.session_state.randomize_click_count = 0
+
+if 'point_table_version' not in st.session_state:
+    st.session_state.point_table_version = 0
 
 if 'point_table' not in st.session_state:
     st.session_state.point_table = [
@@ -99,10 +119,11 @@ with left_col:
     row_header[2].markdown('**y**')
 
     edited_table = []
+    table_version = int(st.session_state.point_table_version)
     for row_index, row in enumerate(st.session_state.point_table):
         row_cols = st.columns([0.7, 1, 1])
         with row_cols[0]:
-            active = st.checkbox(' ', value=bool(row['active']), key=f'point_use_{row_index}', label_visibility='collapsed')
+            active = st.checkbox(' ', value=bool(row['active']), key=f'point_use_{row_index}_v{table_version}', label_visibility='collapsed')
         with row_cols[1]:
             x_value = st.number_input(
                 ' ',
@@ -110,7 +131,7 @@ with left_col:
                 max_value=CANVAS_X_MAX,
                 value=int(row['x']),
                 step=1,
-                key=f'point_x_{row_index}',
+                key=f'point_x_{row_index}_v{table_version}',
                 label_visibility='collapsed',
             )
         with row_cols[2]:
@@ -121,7 +142,7 @@ with left_col:
                 value=float(row['y']),
                 step=0.05,
                 format='%.2f',
-                key=f'point_y_{row_index}',
+                key=f'point_y_{row_index}_v{table_version}',
                 label_visibility='collapsed',
             )
         edited_table.append({'active': active, 'x': int(x_value), 'y': float(y_value)})
@@ -148,7 +169,7 @@ with left_col:
         'Observed signal' if st.session_state.observed_signal is not None else 'Original sparse signal',
         observed_signal=st.session_state.observed_signal[:SIGNAL_LENGTH] if st.session_state.observed_signal is not None else None,
     )
-    st.image(canvas_image, use_container_width=True)
+    st.image(canvas_image, width='stretch')
 
     action_col1, action_col2, action_col3 = st.columns(3)
     with action_col1:
@@ -156,23 +177,20 @@ with left_col:
             random_seed = int(seed) + int(st.session_state.randomize_click_count)
             st.session_state.randomize_click_count += 1
             random_points = random_signal_points(random_seed, max_points=MAX_POINTS)
-            
+
             # Sort points and pad up to MAX_POINTS
             sorted_points = sorted(random_points.items())
-            
-            # 1. Update the underlying session state keys directly for each row widget
+            new_table = []
             for index in range(MAX_POINTS):
                 if index < len(sorted_points):
                     x_val, y_val = sorted_points[index]
-                    st.session_state[f'point_use_{index}'] = True
-                    st.session_state[f'point_x_{index}'] = int(x_val)
-                    st.session_state[f'point_y_{index}'] = float(y_val)
+                    new_table.append({'active': True, 'x': int(x_val), 'y': float(y_val)})
                 else:
-                    st.session_state[f'point_use_{index}'] = False
-                    st.session_state[f'point_x_{index}'] = 0
-                    st.session_state[f'point_y_{index}'] = 0.0
+                    new_table.append({'active': False, 'x': 0, 'y': 0.0})
+            st.session_state.point_table = new_table
+            _reset_point_widget_keys()
 
-            # 2. Reset the signal outputs
+            # Reset the signal outputs
             st.session_state.observed_signal = None
             st.session_state.last_plot_path = None
             st.session_state.last_x_true = None
@@ -181,7 +199,9 @@ with left_col:
             st.session_state.last_x_lista = None
             st.session_state.last_ista_time = None
             st.session_state.last_lista_time = None
-            
+            st.session_state.last_ista_mse = None
+            st.session_state.last_lista_mse = None
+
             st.rerun()
     with action_col2:
         if st.button('Clear signal'):
@@ -189,6 +209,7 @@ with left_col:
                 {'active': False, 'x': 0, 'y': 0.0}
                 for _ in range(MAX_POINTS)
             ]
+            _reset_point_widget_keys()
             st.session_state.observed_signal = None
             st.session_state.last_plot_path = None
             st.session_state.last_x_true = None
@@ -204,6 +225,7 @@ with left_col:
                 if row['active']:
                     row['active'] = False
                     break
+            _reset_point_widget_keys()
             st.session_state.observed_signal = None
             st.session_state.last_plot_path = None
             st.session_state.last_x_true = None
@@ -231,6 +253,8 @@ with left_col:
         st.session_state.last_x_lista = None
         st.session_state.last_ista_time = None
         st.session_state.last_lista_time = None
+        st.session_state.last_ista_mse = None
+        st.session_state.last_lista_mse = None
         st.session_state.last_plot_path = None
         st.rerun()
 
@@ -269,6 +293,8 @@ with left_col:
         st.session_state.last_x_lista = x_lista
         st.session_state.last_ista_time = ista_time
         st.session_state.last_lista_time = lista_time
+        st.session_state.last_ista_mse = float(np.mean((x_ista - x_true) ** 2))
+        st.session_state.last_lista_mse = float(np.mean((x_lista - x_true) ** 2))
         st.session_state.last_plot_path = output_path
         st.rerun()
 
@@ -277,6 +303,10 @@ with right_col:
     st.metric('Noise std', f'{noise_std:.3f}')
     st.metric('Signal length', SIGNAL_LENGTH)
     st.metric('Max points', MAX_POINTS)
+    if st.session_state.last_ista_mse is not None:
+        st.metric('ISTA reconstruction MSE', f'{st.session_state.last_ista_mse:.6f}')
+    if st.session_state.last_lista_mse is not None:
+        st.metric('LISTA reconstruction MSE', f'{st.session_state.last_lista_mse:.6f}')
     if st.session_state.last_ista_time is not None:
         st.metric('ISTA latency', f'{st.session_state.last_ista_time:.6f} s')
     if st.session_state.last_lista_time is not None:

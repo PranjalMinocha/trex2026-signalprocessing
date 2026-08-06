@@ -111,6 +111,9 @@ def save_signal_comparison_plot(
 ):
     plt.figure(figsize=(12, 10))
 
+    ista_mse = float(np.mean((np.asarray(x_ista) - np.asarray(x_true)) ** 2))
+    lista_mse = float(np.mean((np.asarray(x_lista) - np.asarray(x_true)) ** 2))
+
     plt.subplot(4, 1, 1)
     plt.stem(x_true, linefmt='k-', markerfmt='ko', basefmt='k-')
     plt.title('SPARSE SIGNAL' if not title_suffix else f'SPARSE SIGNAL - {title_suffix}')
@@ -120,16 +123,20 @@ def save_signal_comparison_plot(
     plt.title('OBSERVED SIGNAL')
 
     plt.subplot(4, 1, 3)
-    ista_title = 'RESTORED SIGNAL VIA ISTA'
+    ista_title = f'RESTORED SIGNAL VIA ISTA (MSE {ista_mse:.4f}'
     if ista_time is not None:
-        ista_title = f'{ista_title} ({ista_time:.4f} s)'
+        ista_title = f'{ista_title}, {ista_time:.4f} s)'
+    else:
+        ista_title = f'{ista_title})'
     plt.stem(x_ista, linefmt='k-', markerfmt='ko', basefmt='k-')
     plt.title(ista_title)
 
     plt.subplot(4, 1, 4)
-    lista_title = 'RESTORED SIGNAL VIA LISTA'
+    lista_title = f'RESTORED SIGNAL VIA LISTA (MSE {lista_mse:.4f}'
     if lista_time is not None:
-        lista_title = f'{lista_title} ({lista_time:.4f} s)'
+        lista_title = f'{lista_title}, {lista_time:.4f} s)'
+    else:
+        lista_title = f'{lista_title})'
     plt.stem(x_lista, linefmt='k-', markerfmt='ko', basefmt='k-')
     plt.title(lista_title)
 

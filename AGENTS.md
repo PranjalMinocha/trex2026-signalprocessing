@@ -17,7 +17,7 @@ LISTA Flow
 - [lista/1_prepare_data.py](lista/1_prepare_data.py) reads [lista/config.yaml](lista/config.yaml), builds the convolution matrix, generates noisy sparse recovery pairs across the configured sparsity, noise, and magnitude ranges, and writes the `.npz` dataset.
 - [lista/2_train_lista.py](lista/2_train_lista.py) loads the dataset, instantiates the shared LISTA network from [lista/utils.py](lista/utils.py), trains with MSE loss and Adam, stops early when validation-loss delta drops below the configured tolerance or when the 50-epoch cap is reached, saves a checkpoint containing only the model weights, and writes the training-loss curve.
 - [lista/3_inference.py](lista/3_inference.py) loads the trained checkpoint, compares LISTA against a hand-coded ISTA loop on a fixed example signal, and saves the main comparison plot.
-- [lista/ui/app.py](lista/ui/app.py) starts the Streamlit signal editor, reuses the trained LISTA checkpoint plus the shared ISTA helper, and saves an interactive comparison plot under `lista/outputs/ui/`.
+- [lista/ui/app.py](lista/ui/app.py) starts the Streamlit signal editor, reuses the trained LISTA checkpoint plus the shared ISTA helper, and saves an interactive comparison plot under `lista/outputs/ui/`. The editor keeps up to 10 editable spikes in `st.session_state.point_table`, uses versioned keyed widgets (`point_use_i_vN`, `point_x_i_vN`, `point_y_i_vN`), and reports reconstruction MSE and latency for ISTA and LISTA both on the saved comparison plot and as metrics in the right-hand column.
 - [lista/tests/1_noise_test](lista/tests/1_noise_test) runs the noise sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 noise levels and reports mean latency and MSE in CSV form plus a plot.
 - [lista/tests/2_sparsity_test](lista/tests/2_sparsity_test) runs the sparsity sweep: `1_prepare_data.py` creates local sweep data, `2_run_test.py` benchmarks LISTA versus ISTA across 10 sparsity levels and reports mean latency and MSE in CSV form plus a plot.
 
@@ -26,7 +26,7 @@ Key Files
 - [trex2026-signalprocessing/ista/ista_fns/script.py](ista/ista_fns/script.py) — ISTA using operator-function handles for H and H^T.
 - [trex2026-signalprocessing/cod/basic_cd/script.py](cod/basic_cd/script.py) — cyclic coordinate descent with an explicit matrix.
 - [trex2026-signalprocessing/cod/cd_fns/script.py](cod/cd_fns/script.py) — coordinate descent using operator functions.
-- [trex2026-signalprocessing/lista/utils.py](lista/utils.py) — shared PyTorch `LISTALayer`, `LISTANetwork`, LISTA initialization helpers, convolution-matrix builder, and synthetic-data helper.
+- [trex2026-signalprocessing/lista/utils.py](lista/utils.py) — shared PyTorch `LISTALayer`, `LISTANetwork`, LISTA initialization helpers, convolution-matrix builder, synthetic-data helper, and the `save_signal_comparison_plot` plotting helper (MSE + latency in titles).
 - [trex2026-signalprocessing/lista/config.yaml](lista/config.yaml) — shared LISTA hyperparameters, dataset settings, checkpoint paths, and benchmark settings.
 - [trex2026-signalprocessing/lista/1_prepare_data.py](lista/1_prepare_data.py) — core synthetic dataset generator.
 - [trex2026-signalprocessing/lista/2_train_lista.py](lista/2_train_lista.py) — core LISTA training script.
@@ -47,6 +47,8 @@ Codebase Conventions
 - Keep generated artifacts inside the owning folder so data, checkpoints, and plots are easy to clean and inspect.
 - Benchmark scripts should report results in lightweight machine-readable output plus a plot. For the current LISTA tests, that means CSV and PNG only.
 - The Streamlit UI lives in [lista/ui](lista/ui) and should reuse shared LISTA/ISTA helpers instead of reimplementing the signal path.
+- The LISTA comparison plot (`save_signal_comparison_plot` in [lista/utils.py](lista/utils.py)) computes reconstruction MSE against `x_true` and reports it alongside measured latency in the subplot titles, so it remains the single plotting path shared by the UI and the test sweeps.
+- In the LISTA signal editor, the per-row widgets use versioned keys (`point_use_i_vN`, `point_x_i_vN`, `point_y_i_vN`, where `N` is `st.session_state.point_table_version`). Streamlit raises an exception when a widget's key is assigned to after the widget is instantiated, and deleting a key and re-instantiating under the same key leaves the browser's already-mounted widget showing its stale value. Programmatic changes to the point table (Randomize/Clear/Undo buttons) therefore update `st.session_state.point_table`, delete every `point_use_*`/`point_x_*`/`point_y_*` key from session state, and increment `point_table_version` so all row widgets are recreated with fresh keys before `st.rerun()`. See the `_reset_point_widget_keys()` helper in [lista/ui/app.py](lista/ui/app.py).
 
 Coding Policy
 - **No CLI configuration arguments:** All demo scripts in this repository must not accept command-line arguments for configuration. Keep hyperparameters and configuration inline in the scripts or centralized in a shared configuration module.
