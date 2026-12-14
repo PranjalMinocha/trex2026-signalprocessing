@@ -53,3 +53,8 @@ Codebase Conventions
 Coding Policy
 - **No CLI configuration arguments:** All demo scripts in this repository must not accept command-line arguments for configuration. Keep hyperparameters and configuration inline in the scripts or centralized in a shared configuration module.
 - **If configurability is required:** Instead of parsing CLI args, add or update a shared config file that scripts read during startup. Do not introduce `argparse` or similar argument parsing in demo scripts.
+
+Browser Demo
+- `lista/4_export_browser.py` reads the main LISTA config, loads the existing checkpoint with the shared model classes, and exports `lista/web/model.bin`, `model.json`, and Python reference predictions. It accepts no configuration arguments.
+- `lista/web/` is a static browser demo. Native JavaScript signal/model operations live in `engine.js`, with worker execution in `worker.js` and UI in `app.js`. Because browser arithmetic must run outside Python, keep it numerically aligned with the shared helpers through `lista/tests/browser.test.cjs` and the exported fixtures.
+- `vercel.json` publishes `lista/web` with no build step. Keep model/fixture artifacts inside the LISTA family. Do not claim browser timings are controlled benchmarks, or change training code just to improve demo results.

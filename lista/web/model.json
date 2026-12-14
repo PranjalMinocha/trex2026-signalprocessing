@@ -1,0 +1,27 @@
+{
+  "format": "little-endian float32: per layer B row-major, S row-major, scalar threshold",
+  "n": 100,
+  "observedLength": 106,
+  "layers": 6,
+  "h": [
+    0.0625,
+    0.125,
+    0.1875,
+    0.25,
+    0.1875,
+    0.125,
+    0.0625
+  ],
+  "alpha": 1.5,
+  "trainingNoiseRange": [
+    0.0,
+    0.1
+  ],
+  "trainingMagnitudeRange": [
+    -2.0,
+    2.0
+  ],
+  "trainingMaxSpikes": 10,
+  "modelSha256": "6ed2be7450f9082c611f06fa5724541702bba81b2e8744ded59f90d00e231001",
+  "checkpointSha256": "13f43651e3fdda5ef7934633a3309982e09645e10757836c5a4c7114ca8c181a"
+}
