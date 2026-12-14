@@ -1,5 +1,7 @@
 # TREx Signal Processing
 
+**[Open the live Signal Recovery Lab](https://trex-signal-lab.vercel.app/)**
+
 ## Browser signal recovery lab
 
 The interactive browser demo compares the real trained six-layer LISTA checkpoint with classical ISTA. Edit up to ten spikes, add seeded noise, and inspect recovery error, locally measured compute time and intermediate reconstructions. All computation runs on the visitor's device, without a Python server, API key or GPU.
